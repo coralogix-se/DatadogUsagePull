@@ -30,6 +30,7 @@ import csv
 import io
 import json
 import os
+import re
 import sys
 import time
 import zipfile
@@ -1882,14 +1883,17 @@ def main() -> None:
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=__doc__,
     )
-    parser.add_argument("--month", default=os.getenv("DD_MONTH", _previous_month()),
+    # `or` (not a getenv default) so a blank `DD_MONTH=` / `DD_SITE=` in .env falls back too.
+    parser.add_argument("--month", default=(os.getenv("DD_MONTH") or "").strip() or _previous_month(),
                         help="Target month YYYY-MM (default: previous month)")
-    parser.add_argument("--site",  default=os.getenv("DD_SITE", "datadoghq.com"),
+    parser.add_argument("--site",  default=(os.getenv("DD_SITE") or "").strip() or "datadoghq.com",
                         help="Datadog site (default: datadoghq.com)")
     parser.add_argument("--out",   default=".", help="Output directory (default: current dir)")
     args = parser.parse_args()
 
-    month   = args.month
+    month   = args.month.strip() or _previous_month()
+    if not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", month):
+        sys.exit(f"\n  Invalid month {month!r}: use YYYY-MM (e.g. 2026-03), or leave DD_MONTH blank for the previous month.\n")
     site    = normalize_site(args.site)
     out_dir = Path(args.out).expanduser().resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
